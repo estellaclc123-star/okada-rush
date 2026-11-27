@@ -2,6 +2,10 @@
 
 A full-screen arcade dodging game built with Python and Tkinter. Steer an okada (motorcycle taxi) through Accra traffic, dodge cars, collect coins, and climb levels.
 
+## Also in this repo: City Medic - Doctor Drive
+
+`doctor_drive.py` is a complete city driving game. Drive an ambulance through a San Andreas-inspired city with Downtown towers, Riverside Park, Hillside homes and Beachside, pick up marked patients and deliver them to City Hospital while dodging traffic. Run it with `python doctor_drive.py`.
+
 ## Features
 
 - Full-screen, screen-scaling layout (tested at 1920×1080)
