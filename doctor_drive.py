@@ -1,4 +1,4 @@
-H"" "
+"""
 City Medic - Doctor Drive
 A pseudo-3D ambulance driving game built with Python and Tkinter.
 Name: Fosu Estella   | Index No: 2526405123

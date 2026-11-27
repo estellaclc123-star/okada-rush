@@ -55,6 +55,12 @@ Requires Python 3 with Tkinter (included with standard Python installs on Window
 - [Watch the 46-second City Medic driver-view demo](CityMedic_Driver_Demo.mp4)
 - [Watch the original 60-second Okada Rush demo](OkadaRush_Demo_Final.mp4)
 
+## Submission
+
+- [Combined submission PDF](OkadaRush_Submission.pdf)
+- [Editable submission DOCX](OkadaRush_Submission.docx)
+- [Driver-view screenshots](OkadaRush_Screenshots)
+
 ## Author
 
 Fosu Estella — Index No: 2526405123
