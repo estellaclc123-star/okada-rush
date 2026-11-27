@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+.idea/
+okada_highscore.txt
