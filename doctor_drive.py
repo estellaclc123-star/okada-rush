@@ -279,6 +279,86 @@ def draw_hospital(x1, y1, x2, y2):
     BUILDINGS.append((x1 + 6, y1 + 6, x2 - 6, y2 - 6))
 
 
+def draw_plaza(x1, y1, x2, y2, rng):
+    canvas.create_rectangle(x1, y1, x2, y2, fill="#B9A98C",
+                            outline="#8E7F66", width=2, tags="bg")
+    for gx in range(int(x1) + 14, int(x2), 24):
+        canvas.create_line(gx, y1 + 4, gx, y2 - 4, fill="#C9BA9C", width=1, tags="bg")
+    for gy in range(int(y1) + 14, int(y2), 24):
+        canvas.create_line(x1 + 4, gy, x2 - 4, gy, fill="#C9BA9C", width=1, tags="bg")
+    fx, fy = (x1 + x2) / 2, (y1 + y2) / 2
+    canvas.create_oval(fx - 42, fy - 42, fx + 42, fy + 42,
+                       fill="#9BB4BF", outline="#E8F1F5", width=4, tags="bg")
+    canvas.create_oval(fx - 26, fy - 26, fx + 26, fy + 26,
+                       fill="#2AA7C6", outline="", tags="bg")
+    canvas.create_line(fx, fy - 34, fx, fy + 34, fill="#DFF6FF", width=3, tags="bg")
+    for tx, ty in ((x1 + 24, y1 + 26), (x2 - 24, y2 - 26)):
+        draw_tree(tx, ty, rng)
+    for bx in (x1 + 20, x2 - 46):
+        canvas.create_rectangle(bx, fy + 52, bx + 26, fy + 58,
+                                fill="#8B5E3C", outline="", tags="bg")
+        canvas.create_rectangle(bx, fy + 42, bx + 26, fy + 48,
+                                fill="#A4704A", outline="", tags="bg")
+    canvas.create_text((x1 + x2) / 2, y1 + 14, text="CIVIC PLAZA",
+                       fill="#5A4B32", font=("Segoe UI", 11, "bold"), tags="bg")
+
+
+def draw_parking(x1, y1, x2, y2, rng):
+    canvas.create_rectangle(x1, y1, x2, y2, fill="#3B4150",
+                            outline="#69728C", width=2, tags="bg")
+    for bx in range(int(x1) + 16, int(x2) - 20, 34):
+        canvas.create_line(bx, y1 + 12, bx + 20, y1 + 12,
+                           fill="#E8ECF4", width=2, tags="bg")
+        canvas.create_line(bx, y2 - 12, bx + 20, y2 - 12,
+                           fill="#E8ECF4", width=2, tags="bg")
+        canvas.create_line(bx, y1 + 12, bx, y2 - 12,
+                           fill="#E8ECF4", width=2, tags="bg")
+        if rng.random() < 0.32:
+            colour = rng.choice(TRAFFIC_COLOURS)
+            canvas.create_rectangle(bx + 3, (y1 + y2) / 2 - 22,
+                                    bx + 22, (y1 + y2) / 2 + 22,
+                                    fill=colour, outline="#11162A", width=2, tags="bg")
+            canvas.create_rectangle(bx + 6, (y1 + y2) / 2 - 14,
+                                    bx + 19, (y1 + y2) / 2 - 4,
+                                    fill="#16263D", outline="", tags="bg")
+            BUILDINGS.append((bx + 3, (y1 + y2) / 2 - 22,
+                              bx + 22, (y1 + y2) / 2 + 22))
+    canvas.create_text((x1 + x2) / 2, y1 + 12, text="PARKING",
+                       fill="#D9DEE8", font=("Segoe UI", 10, "bold"), tags="bg")
+
+
+def draw_small_park(x1, y1, x2, y2, rng):
+    canvas.create_rectangle(x1, y1, x2, y2, fill="#347E5B", outline="", tags="bg")
+    for _ in range(60):
+        gx, gy = rng.uniform(x1, x2), rng.uniform(y1, y2)
+        canvas.create_line(gx, gy, gx + 2, gy - 3, fill="#41936B", width=1, tags="bg")
+    canvas.create_line(x1 + 10, (y1 + y2) / 2, x2 - 10, (y1 + y2) / 2,
+                       fill="#CBB68D", width=10, tags="bg")
+    for tx, ty in ((x1 + 26, y1 + 30), (x2 - 26, y1 + 30),
+                   (x1 + 26, y2 - 30), (x2 - 26, y2 - 30)):
+        draw_tree(tx, ty, rng)
+    canvas.create_text((x1 + x2) / 2, y1 + 14, text="GARDEN",
+                       fill="#DFF6E6", font=("Segoe UI", 11, "bold"), tags="bg")
+
+
+def draw_market(x1, y1, x2, y2, rng):
+    canvas.create_rectangle(x1, y1, x2, y2, fill="#8B7F6B", outline="", tags="bg")
+    for i in range(4):
+        sx = x1 + 14 + i * ((x2 - x1 - 28) / 4)
+        sy = (y1 + y2) / 2
+        colour = rng.choice(("#FF4D8D", "#FFD166", "#00E5A8", "#3D5AFE"))
+        canvas.create_rectangle(sx, sy - 26, sx + 46, sy + 22,
+                                fill="#E8DCC0", outline="#5A4B32", width=2, tags="bg")
+        canvas.create_polygon(sx - 4, sy - 26, sx + 50, sy - 26,
+                              sx + 42, sy - 38, sx + 4, sy - 38,
+                              fill=colour, outline="#FFFFFF", width=1, tags="bg")
+        for line in range(3):
+            canvas.create_line(sx, sy - 16 + line * 12, sx + 46, sy - 16 + line * 12,
+                               fill="#C4B48F", width=1, tags="bg")
+    canvas.create_text((x1 + x2) / 2, y1 + 14, text="OPEN MARKET",
+                       fill="#FFF3B0", font=("Segoe UI", 11, "bold"), tags="bg")
+
+
 def draw_block(x1, y1, x2, y2, rng):
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
 
@@ -341,35 +421,46 @@ def draw_block(x1, y1, x2, y2, rng):
     elif 920 < cx < 1200 and 700 < cy < 890:        # City hospital
         draw_hospital(x1, y1, x2, y2)
 
+    elif cy >= 440 and rng.random() < 0.34:         # Open city spaces
+        kind = rng.choice(("plaza", "parking", "market", "garden"))
+        if kind == "plaza":
+            draw_plaza(x1, y1, x2, y2, rng)
+        elif kind == "parking":
+            draw_parking(x1, y1, x2, y2, rng)
+        elif kind == "market":
+            draw_market(x1, y1, x2, y2, rng)
+        else:
+            draw_small_park(x1, y1, x2, y2, rng)
+
     elif cy < 440 and 550 < cx < 1600:              # Downtown towers
-        count = 3 if x2 - x1 > 200 else 2
-        width = (x2 - x1 - 18) / count
+        count = 2 if x2 - x1 > 200 else 1
+        width = (x2 - x1 - 24) / count
         labels = ("CITY MALL", "GRAND HOTEL", "OFFICES", "TOWER", "PLAZA")
         for i in range(count):
-            bx1 = x1 + 9 + i * width
-            draw_building(bx1, y1 + 12, bx1 + width - 8, y2 - 10,
+            bx1 = x1 + 14 + i * width
+            draw_building(bx1, y1 + 12, bx1 + width - 16, y2 - 10,
                           rng.choice(TIER_COLOURS), rng, tall=True,
                           label=rng.choice(labels) if i == 0 else None)
         canvas.create_text(cx, y1 + 6, text="DOWNTOWN",
                            fill="#9AA7C7", font=("Segoe UI", 10, "bold"), tags="bg")
 
     elif cx < 550 and cy < 450:                     # Hillside homes
-        count = 3 if x2 - x1 > 200 else 2
-        width = (x2 - x1 - 18) / count
+        count = 2
+        width = (x2 - x1 - 24) / count
         for i in range(count):
-            bx1 = x1 + 9 + i * width
-            draw_house(bx1, y1 + 20, bx1 + width - 8, y2 - 12,
+            bx1 = x1 + 14 + i * width
+            draw_house(bx1, y1 + 24, bx1 + width - 16, y2 - 14,
                        rng.choice(HOUSE_COLOURS), rng)
         canvas.create_text(cx, y1 + 8, text="HILLSIDE",
                            fill="#9AA7C7", font=("Segoe UI", 10, "bold"), tags="bg")
 
     else:                                           # Shops and apartments
-        count = 2 if x2 - x1 > 220 else 1
-        width = (x2 - x1 - 18) / count
+        count = 2 if (x2 - x1 > 260 and rng.random() < 0.32) else 1
+        width = (x2 - x1 - 24) / count
         labels = (None, "PHARMACY", "MARKET", "CAFE", "CLINIC")
         for i in range(count):
-            bx1 = x1 + 9 + i * width
-            draw_building(bx1, y1 + 12, bx1 + width - 8, y2 - 10,
+            bx1 = x1 + 14 + i * width
+            draw_building(bx1, y1 + 12, bx1 + width - 16, y2 - 10,
                           rng.choice(TIER_COLOURS), rng,
                           label=rng.choice(labels) if i == 0 else None)
 
@@ -641,7 +732,7 @@ def game_over():
 
 
 def check_events():
-    global CARRYING, SCORE, DELIVERED, LEVEL
+    global CARRYING, SCORE, DELIVERED, LEVEL, INVINCIBLE
     if INVINCIBLE > 0:
         INVINCIBLE -= 1
 
