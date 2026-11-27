@@ -4,22 +4,38 @@ A full-screen arcade dodging game built with Python and Tkinter. Steer an okada 
 
 ## Also in this repo: City Medic - Doctor Drive
 
-`doctor_drive.py` is a complete city driving game. Drive an ambulance through a San Andreas-inspired city with Downtown towers, Riverside Park, Hillside homes and Beachside, pick up marked patients and deliver them to City Hospital while dodging traffic. Run it with `python doctor_drive.py`.
+`doctor_drive.py` is a full-screen first-person ambulance driving game. Drive from the driver's seat using steering, acceleration and braking, with a steering wheel, dashboard, hood, mirrors, road markings, roadside buildings, trees, streetlights and oncoming traffic. Pick up marked patients and deliver them to City Hospital. Run it with `python doctor_drive.py`. The earlier top-down city version is kept as `doctor_drive_topdown.py`.
 
 ## Features
 
 - Full-screen, screen-scaling layout (tested at 1920×1080)
 - Unique "Neon Accra night" colour palette
 - Detailed top-down cars with tapered bodies, glass, wheels, mirrors, headlights and tail lights
+- First-person driver view with a rotating steering wheel, dashboard, hood and mirrors
+- Pseudo-3D road with lane markings, kerbs, skyline, roadside scenery and oncoming traffic
 - Score, levels, lives, coins and a saved high score
 - Start, pause, restart and full-screen exit controls
 
 ## Controls
 
+### Okada Rush
+
 | Key | Action |
 | --- | --- |
 | `←` / `→` or `A` / `D` | Move left / right |
 | `Space` | Start or play again |
+| `P` | Pause / resume |
+| `Esc` | Exit full screen |
+
+### City Medic - Doctor Drive
+
+| Key | Action |
+| --- | --- |
+| `←` / `→` or `A` / `D` | Steer left / right |
+| `↑` / `W` | Accelerate |
+| `↓` / `S` | Brake |
+| `Space` | Start or play again |
+| `H` | Sound the siren |
 | `P` | Pause / resume |
 | `Esc` | Exit full screen |
 
