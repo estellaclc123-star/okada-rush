@@ -1,10 +1,11 @@
 """
 City Medic - Doctor Drive
-A San Andreas-inspired city driving game built with Python and Tkinter.
+A detailed San Andreas-inspired city driving game built with Python and Tkinter.
 Name: Fosu Estella   | Index No: 2526405123
 """
 
 import ctypes
+import math
 import random
 import tkinter as tk
 
@@ -48,6 +49,7 @@ PLAYER_DIR = "right"
 ELAPSED = 0.0
 
 TIER_COLOURS = ["#4F6D8A", "#6A5C8C", "#8C5C6E", "#4C7C76", "#8A6C4F"]
+HOUSE_COLOURS = ["#B37A5B", "#D0A478", "#7C9A82", "#A98BA6", "#BFA36F"]
 TRAFFIC_COLOURS = ["#FF4D8D", "#3D5AFE", "#FF9100", "#00E5A8", "#B388FF",
                    "#C6FF00", "#FF6E6E", "#18FFFF", "#FFD54F"]
 
@@ -56,6 +58,14 @@ TRAFFIC_COLOURS = ["#FF4D8D", "#3D5AFE", "#FF9100", "#00E5A8", "#B388FF",
 
 def clamp(value, low, high):
     return min(max(value, low), high)
+
+
+def shade(colour, factor):
+    r, g, b = int(colour[1:3], 16), int(colour[3:5], 16), int(colour[5:7], 16)
+    r = min(255, max(0, int(r * factor)))
+    g = min(255, max(0, int(g * factor)))
+    b = min(255, max(0, int(b * factor)))
+    return f"#{r:02X}{g:02X}{b:02X}"
 
 
 def level_for(delivered):
@@ -80,22 +90,18 @@ def blocked(x, y, radius=15):
     if x < 18 or x > WIDTH - 18 or y < CITY_TOP + 18 or y > CITY_BOTTOM - 18:
         return True
     for x1, y1, x2, y2 in BUILDINGS:
-        nx = clamp(x, x1, x2)
-        ny = clamp(y, y1, y2)
+        nx, ny = clamp(x, x1, x2), clamp(y, y1, y2)
         if (x - nx) ** 2 + (y - ny) ** 2 < radius ** 2:
             return True
     return False
 
 
 def random_road_point(avoid_x, avoid_y, min_distance=180):
-    """Pick a spot on a road, away from the player and the hospital."""
     for _ in range(80):
         if random.random() < 0.5:
-            x = random.choice(VROADS)
-            y = random.randint(CITY_TOP + 40, CITY_BOTTOM - 40)
+            x, y = random.choice(VROADS), random.randint(CITY_TOP + 40, CITY_BOTTOM - 40)
         else:
-            x = random.randint(40, WIDTH - 40)
-            y = random.choice(HROADS)
+            x, y = random.randint(40, WIDTH - 40), random.choice(HROADS)
         if ((x - avoid_x) ** 2 + (y - avoid_y) ** 2) ** 0.5 < min_distance:
             continue
         if ((x - HOSPITAL_BAY[0]) ** 2 + (y - HOSPITAL_BAY[1]) ** 2) ** 0.5 < 140:
@@ -104,146 +110,316 @@ def random_road_point(avoid_x, avoid_y, min_distance=180):
     return VROADS[-1], HROADS[0]
 
 
-# ---------------- Static city artwork ----------------
+# ---------------- Realistic street details ----------------
 
-def draw_tree(x, y, palm=False):
+def draw_crosswalk(cx, cy):
+    """Zebra crossings and stop lines around an intersection."""
+    for side in (-1, 1):
+        for i in range(6):
+            sx = cx + side * (ROAD_W / 2 + 8) + side * i * 9
+            canvas.create_rectangle(sx - 3, cy - ROAD_H / 2 + 5,
+                                    sx + 3, cy + ROAD_H / 2 - 5,
+                                    fill="#D9DEE8", outline="", tags="bg")
+        sx = cx + side * (ROAD_W / 2 + 62)
+        canvas.create_line(sx, cy - ROAD_H / 2 + 4, sx, cy + ROAD_H / 2 - 4,
+                           fill="#E8ECF4", width=3, tags="bg")
+
+        for i in range(6):
+            sy = cy + side * (ROAD_H / 2 + 8) + side * i * 8
+            canvas.create_rectangle(cx - ROAD_W / 2 + 5, sy - 3,
+                                    cx + ROAD_W / 2 - 5, sy + 3,
+                                    fill="#D9DEE8", outline="", tags="bg")
+        sy = cy + side * (ROAD_H / 2 + 52)
+        canvas.create_line(cx - ROAD_W / 2 + 4, sy, cx + ROAD_W / 2 - 4, sy,
+                           fill="#E8ECF4", width=3, tags="bg")
+
+
+def draw_traffic_signal(x, y, vertical=False):
+    canvas.create_line(x, y, x, y - 46, fill="#3B4358", width=4, tags="bg")
+    canvas.create_rectangle(x - 8, y - 72, x + 8, y - 44,
+                            fill="#151A26", outline="#0B0F1B", width=2, tags="bg")
+    for i, colour in enumerate(("#FF3B5C", "#FFD166", "#39D98A")):
+        cy = y - 66 + i * 9
+        canvas.create_oval(x - 4, cy - 3, x + 4, cy + 3,
+                           fill=colour if (i == 0 and not vertical) or
+                                         (i == 2 and vertical) else "#2A3040",
+                           outline="", tags="bg")
+
+
+def draw_streetlight(x, y):
+    canvas.create_line(x, y, x, y - 58, fill="#4A5368", width=3, tags="bg")
+    canvas.create_line(x, y - 58, x + 16, y - 62, fill="#4A5368", width=3, tags="bg")
+    canvas.create_oval(x + 10, y - 66, x + 24, y - 56,
+                       fill="#FFE8A8", outline="#B99C55", width=1, tags="bg")
+    canvas.create_oval(x + 2, y - 74, x + 32, y - 44,
+                       fill="#FFE8A8", outline="", stipple="gray25", tags="bg")
+
+
+def draw_tree(x, y, rng, palm=False):
+    canvas.create_oval(x - 16, y + 6, x + 18, y + 14,
+                       fill="#1B2A25", outline="", tags="bg")
     if palm:
-        canvas.create_line(x, y, x + 4, y - 42, fill="#8B5E3C", width=6, tags="bg")
+        canvas.create_line(x, y + 6, x + 5, y - 44, fill="#8B5E3C", width=6, tags="bg")
         for a in range(0, 360, 45):
-            import math
-            x2 = x + 4 + 26 * math.cos(math.radians(a))
-            y2 = y - 42 + 12 * math.sin(math.radians(a))
-            canvas.create_line(x + 4, y - 42, x2, y2, fill="#2E9E63", width=5, tags="bg")
+            px = x + 5 + 30 * math.cos(math.radians(a))
+            py = y - 44 + 13 * math.sin(math.radians(a))
+            canvas.create_line(x + 5, y - 44, px, py, fill="#2E9E63", width=5, tags="bg")
+        canvas.create_oval(x - 3, y - 50, x + 13, y - 38,
+                           fill="#7A5230", outline="", tags="bg")
     else:
-        canvas.create_rectangle(x - 3, y - 6, x + 3, y + 10,
+        canvas.create_rectangle(x - 4, y - 8, x + 4, y + 8,
                                 fill="#6D4C41", outline="", tags="bg")
-        canvas.create_oval(x - 15, y - 24, x + 15, y + 4,
-                           fill="#2E9E63", outline="#1B6E43", width=2, tags="bg")
-        canvas.create_oval(x - 10, y - 32, x + 10, y - 10,
-                           fill="#43C47A", outline="", tags="bg")
+        for dx, dy, r, c in ((-13, -10, 16, "#237A4E"), (10, -12, 17, "#2E9E63"),
+                             (0, -24, 18, "#43C47A"), (-5, -4, 14, "#1F6B45")):
+            canvas.create_oval(x + dx - r, y + dy - r, x + dx + r, y + dy + r,
+                               fill=c, outline="#1B6E43", width=1, tags="bg")
 
 
-def draw_building(x1, y1, x2, y2, colour, rng, tall=False):
-    BUILDINGS.append((x1, y1, x2, y2))
-    canvas.create_rectangle(x1 + 3, y1 + 4, x2 + 3, y2 + 4,
-                            fill="#101424", outline="", tags="bg")
+# ---------------- Buildings and districts ----------------
+
+def draw_building(x1, y1, x2, y2, colour, rng, tall=False, label=None):
+    shadow = 8 if tall else 5
+    canvas.create_rectangle(x1 + shadow, y1 + shadow, x2 + shadow, y2 + shadow,
+                            fill="#11162A", outline="", tags="bg")
     canvas.create_rectangle(x1, y1, x2, y2, fill=colour,
-                            outline="#1B2033", width=3, tags="bg")
-    canvas.create_rectangle(x1 + 5, y1 + 5, x2 - 5, y2 - 5,
-                            fill="", outline="#FFFFFF", width=1, tags="bg")
-    rows = max(1, int((y2 - y1) // 26))
-    cols = max(1, int((x2 - x1) // 26))
+                            outline="#20263A", width=2, tags="bg")
+    canvas.create_rectangle(x2 - 13, y1, x2, y2,
+                            fill=shade(colour, 0.72), outline="", tags="bg")
+    canvas.create_rectangle(x1, y1, x2, y1 + 9,
+                            fill=shade(colour, 1.18), outline="", tags="bg")
+
+    rows = max(1, int((y2 - y1 - 16) // 26))
+    cols = max(1, int((x2 - x1 - 18) // 26))
     for r in range(rows):
         for c in range(cols):
             wx = x1 + 10 + c * 26
-            wy = y1 + 10 + r * 26
-            if wx + 12 > x2 - 8 or wy + 9 > y2 - 8:
+            wy = y1 + 14 + r * 26
+            if wx + 14 > x2 - 14 or wy + 11 > y2 - 10:
                 continue
-            lit = rng.random() < (0.55 if tall else 0.38)
-            canvas.create_rectangle(wx, wy, wx + 13, wy + 9,
-                                    fill=("#FFE08A" if lit else "#1A2438"),
+            canvas.create_rectangle(wx - 1, wy - 1, wx + 15, wy + 12,
+                                    fill="#1A2438", outline="", tags="bg")
+            lit = rng.random() < (0.62 if tall else 0.4)
+            canvas.create_rectangle(wx, wy, wx + 13, wy + 10,
+                                    fill=("#FFE08A" if lit else "#22334E"),
                                     outline="", tags="bg")
+            if lit:
+                canvas.create_line(wx + 1, wy + 10, wx + 9, wy + 1,
+                                   fill="#FFF6D0", width=1, tags="bg")
+
+    # Rooftop plant and signage
+    canvas.create_rectangle(x1 + 12, y1 + 10, x1 + 42, y1 + 28,
+                            fill="#2C344A", outline="#1A2133", width=1, tags="bg")
     if rng.random() < 0.5:
-        canvas.create_rectangle(x1 + 10, y1 + 10, x1 + 34, y1 + 18,
-                                fill="#26324A", outline="", tags="bg")
+        canvas.create_oval(x2 - 42, y1 + 10, x2 - 12, y1 + 30,
+                           fill="#39425C", outline="#26304A", width=2, tags="bg")
+    if label and x2 - x1 > 100:
+        canvas.create_rectangle(x1 + 12, y2 - 30, x2 - 14, y2 - 10,
+                                fill="#10162B", outline="#00E5FF", width=1, tags="bg")
+        canvas.create_text((x1 + x2) / 2, y2 - 20, text=label,
+                           fill="#00E5FF", font=("Segoe UI", 9, "bold"), tags="bg")
+
+    BUILDINGS.append((x1, y1, x2, y2))
+
+
+def draw_house(x1, y1, x2, y2, colour, rng):
+    BUILDINGS.append((x1 + 4, y1 + 4, x2 - 4, y2 - 4))
+    canvas.create_rectangle(x1 + 6, y1 + 6, x2 + 6, y2 + 6,
+                            fill="#131A2A", outline="", tags="bg")
+    canvas.create_rectangle(x1 + 6, y1 + 20, x2 - 6, y2 - 6,
+                            fill=colour, outline="#3A3242", width=2, tags="bg")
+    canvas.create_polygon(x1, y1 + 22, (x1 + x2) / 2, y1 + 2, x2, y1 + 22,
+                          fill="#7C4A52", outline="#4A2B31", width=2, tags="bg")
+    canvas.create_rectangle((x1 + x2) / 2 - 10, y2 - 24,
+                            (x1 + x2) / 2 + 10, y2 - 6,
+                            fill="#5B4637", outline="#3A2E26", width=1, tags="bg")
+    for wx in (x1 + 12, x2 - 30):
+        canvas.create_rectangle(wx, y1 + 32, wx + 18, y1 + 50,
+                                fill="#BFE9F5", outline="#FFFFFF", width=1, tags="bg")
+        canvas.create_line(wx + 9, y1 + 32, wx + 9, y1 + 50,
+                           fill="#FFFFFF", width=1, tags="bg")
+    canvas.create_rectangle(x1 + 2, y2 - 8, x2 - 2, y2 - 2,
+                            fill="#9E9382", outline="", tags="bg")
+    for fx in range(int(x1) + 4, int(x2), 16):
+        canvas.create_line(fx, y2 - 8, fx, y2 - 2, fill="#D8C9AC", width=1, tags="bg")
+    if rng.random() < 0.5:
+        draw_tree(x1 + 14, y2 - 26, rng)
+
+
+def draw_hospital(x1, y1, x2, y2):
+    canvas.create_rectangle(x1 + 8, y1 + 8, x2 + 8, y2 + 8,
+                            fill="#10162A", outline="", tags="bg")
+    canvas.create_rectangle(x1 + 6, y1 + 6, x2 - 6, y2 - 6,
+                            fill="#E8F1FF", outline="#8FA8C8", width=3, tags="bg")
+    canvas.create_rectangle(x1 + 16, y1 + 18, x2 - 16, y2 - 34,
+                            fill="#FFFFFF", outline="#B9CBE4", width=2, tags="bg")
+    for wx in range(int(x1 + 26), int(x2 - 26), 26):
+        canvas.create_rectangle(wx, y1 + 28, wx + 14, y1 + 44,
+                                fill="#9FC5E8", outline="#FFFFFF", width=1, tags="bg")
+    # Red cross sign
+    canvas.create_line((x1 + x2) / 2 - 26, y1 + 66, (x1 + x2) / 2 + 26, y1 + 66,
+                       fill="#FF2D55", width=11, tags="bg")
+    canvas.create_line((x1 + x2) / 2, y1 + 40, (x1 + x2) / 2, y1 + 92,
+                       fill="#FF2D55", width=11, tags="bg")
+    # Entrance canopy and bays
+    canvas.create_rectangle(x1 + 30, y2 - 46, x2 - 30, y2 - 30,
+                            fill="#C9D9ED", outline="#7E98B8", width=2, tags="bg")
+    for bx in range(int(x1 + 40), int(x2 - 40), 26):
+        canvas.create_line(bx, y2 - 8, bx + 14, y2 - 8,
+                           fill="#F4D35E", width=2, tags="bg")
+    # Helipad
+    hx, hy = (x1 + x2) / 2 + 40, (y1 + y2) / 2 + 10
+    canvas.create_oval(hx - 40, hy - 40, hx + 40, hy + 40,
+                       fill="#DCE8F7", outline="#3D5AFE", width=4, tags="bg")
+    canvas.create_oval(hx - 30, hy - 30, hx + 30, hy + 30,
+                       fill="", outline="#3D5AFE", width=2, tags="bg")
+    canvas.create_text(hx, hy, text="H", fill="#3D5AFE",
+                       font=("Segoe UI", 30, "bold"), tags="bg")
+    canvas.create_text((x1 + x2) / 2 - 20, y2 - 18, text="CITY HOSPITAL",
+                       fill="#2B4A73", font=("Segoe UI", 11, "bold"), tags="bg")
+    BUILDINGS.append((x1 + 6, y1 + 6, x2 - 6, y2 - 6))
 
 
 def draw_block(x1, y1, x2, y2, rng):
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-    canvas.create_rectangle(x1, y1, x2, y2, fill="#39405C",
-                            outline="#4B5474", width=2, tags="bg")
+
+    # Paved sidewalk with slab joints
+    canvas.create_rectangle(x1, y1, x2, y2, fill="#4A5168",
+                            outline="#69728C", width=2, tags="bg")
+    for gx in range(int(x1) + 14, int(x2), 26):
+        canvas.create_line(gx, y1 + 3, gx, y2 - 3, fill="#5A627C", width=1, tags="bg")
+    for gy in range(int(y1) + 14, int(y2), 26):
+        canvas.create_line(x1 + 3, gy, x2 - 3, gy, fill="#5A627C", width=1, tags="bg")
 
     if x1 > 1640 and y1 > 700:                      # Beachside
-        canvas.create_rectangle(x1, y1, x2, y2, fill="#E8C98F",
-                                outline="", tags="bg")
-        canvas.create_rectangle(x1, y1, x2, y1 + 70, fill="#1F9FC4",
-                                outline="", tags="bg")
-        for k in range(3):
-            canvas.create_line(x1 + 15, y1 + 18 + k * 18,
-                               x2 - 15, y1 + 14 + k * 18,
-                               fill="#8FE3F2", width=3, tags="bg")
-        for tx in range(int(x1) + 40, int(x2), 90):
-            draw_tree(tx, y2 - 28, palm=True)
-        canvas.create_text(cx, cy + 8, text="BEACHSIDE",
-                           fill="#7A5A2E", font=("Segoe UI", 13, "bold"), tags="bg")
+        canvas.create_rectangle(x1, y1, x2, y2, fill="#E2C389", outline="", tags="bg")
+        for _ in range(90):
+            sx, sy = rng.uniform(x1, x2), rng.uniform(y1 + 70, y2)
+            canvas.create_rectangle(sx, sy, sx + 2, sy + 2,
+                                    fill="#CFAC72", outline="", tags="bg")
+        for i, colour in enumerate(("#238FB8", "#269DC2", "#2AAACC", "#38B7D2")):
+            canvas.create_rectangle(x1, y1 + i * 16, x2, y1 + (i + 1) * 16,
+                                    fill=colour, outline="", tags="bg")
+        for wave in range(5):
+            canvas.create_arc(x1 + 15 + wave * 40, y1 + 4,
+                              x1 + 90 + wave * 40, y1 + 26,
+                              start=10, extent=150, style="arc",
+                              outline="#BDECF7", width=2, tags="bg")
+        for tx in range(int(x1) + 35, int(x2), 85):
+            draw_tree(tx, y2 - 24, rng, palm=True)
+        for ux in (x1 + 60, x2 - 70):
+            canvas.create_polygon(ux - 24, y1 + 145, ux, y1 + 112, ux + 24, y1 + 145,
+                                  fill="#FF4D8D", outline="#8C2547", width=1, tags="bg")
+            canvas.create_line(ux, y1 + 112, ux, y1 + 158,
+                               fill="#6D4C41", width=2, tags="bg")
+        canvas.create_text(cx, cy + 24, text="BEACHSIDE",
+                           fill="#6E5227", font=("Segoe UI", 13, "bold"), tags="bg")
 
     elif x2 < 210 and y1 > 450:                     # Riverside park
-        canvas.create_rectangle(x1, y1, x2, y2, fill="#2F7D56",
-                                outline="", tags="bg")
-        canvas.create_rectangle(x1 + 20, y1 + 10, x1 + 38, y2 - 10,
-                                fill="#CBB68D", outline="", tags="bg")
-        canvas.create_oval(x1 + 55, cy - 30, x2 - 12, cy + 30,
-                           fill="#2AA7C6", outline="#8FE3F2", width=2, tags="bg")
-        for tx in (x1 + 20, x2 - 25):
-            draw_tree(tx, y1 + 45)
-            draw_tree(tx, y2 - 45)
-        canvas.create_text(cx, y1 + 18, text="RIVERSIDE PARK",
+        canvas.create_rectangle(x1, y1, x2, y2, fill="#2F7D56", outline="", tags="bg")
+        for _ in range(120):
+            gx, gy = rng.uniform(x1, x2), rng.uniform(y1, y2)
+            canvas.create_line(gx, gy, gx + 2, gy - 3,
+                               fill="#3C9165", width=1, tags="bg")
+        canvas.create_line(x1 + 18, y1 + 8, x1 + 36, y2 - 8,
+                           fill="#CBB68D", width=12, tags="bg")
+        canvas.create_oval(x1 + 52, cy - 32, x2 - 10, cy + 32,
+                           fill="#2AA7C6", outline="#BDECF7", width=3, tags="bg")
+        for r in (12, 20):
+            canvas.create_oval(x1 + 52 + r, cy - 32 + r, x2 - 10 - r, cy + 32 - r,
+                               fill="", outline="#7AD9EC", width=1, tags="bg")
+        for tx, ty in ((x1 + 24, y1 + 40), (x2 - 26, y1 + 46),
+                       (x1 + 26, y2 - 40), (x2 - 24, y2 - 40)):
+            draw_tree(tx, ty, rng)
+        for bx in (x1 + 62, x2 - 46):
+            canvas.create_rectangle(bx, cy + 48, bx + 26, cy + 54,
+                                    fill="#8B5E3C", outline="", tags="bg")
+            canvas.create_rectangle(bx, cy + 38, bx + 26, cy + 44,
+                                    fill="#A4704A", outline="", tags="bg")
+        canvas.create_text(cx, y1 + 16, text="RIVERSIDE PARK",
                            fill="#DFF6E6", font=("Segoe UI", 10, "bold"), tags="bg")
 
     elif 920 < cx < 1200 and 700 < cy < 890:        # City hospital
-        canvas.create_rectangle(x1 + 6, y1 + 6, x2 - 6, y2 - 6,
-                                fill="#E8F1FF", outline="#9FB8D8", width=3, tags="bg")
-        canvas.create_rectangle(x1 + 14, y1 + 14, x2 - 14, y2 - 40,
-                                fill="#FFFFFF", outline="#B9CBE4", width=2, tags="bg")
-        canvas.create_line(cx - 30, y1 + 50, cx + 30, y1 + 50,
-                           fill="#FF2D55", width=10, tags="bg")
-        canvas.create_line(cx, y1 + 20, cx, y1 + 80,
-                           fill="#FF2D55", width=10, tags="bg")
-        canvas.create_oval(cx - 45, cy + 4, cx + 45, cy + 84,
-                           fill="#DCE8F7", outline="#3D5AFE", width=4, tags="bg")
-        canvas.create_text(cx, cy + 44, text="H",
-                           fill="#3D5AFE", font=("Segoe UI", 34, "bold"), tags="bg")
-        canvas.create_text(cx, y2 - 20, text="CITY HOSPITAL",
-                           fill="#2B4A73", font=("Segoe UI", 12, "bold"), tags="bg")
-        BUILDINGS.append((x1 + 6, y1 + 6, x2 - 6, y2 - 6))
+        draw_hospital(x1, y1, x2, y2)
 
     elif cy < 440 and 550 < cx < 1600:              # Downtown towers
         count = 3 if x2 - x1 > 200 else 2
         width = (x2 - x1 - 18) / count
+        labels = ("CITY MALL", "GRAND HOTEL", "OFFICES", "TOWER", "PLAZA")
         for i in range(count):
             bx1 = x1 + 9 + i * width
             draw_building(bx1, y1 + 12, bx1 + width - 8, y2 - 10,
-                          rng.choice(TIER_COLOURS), rng, tall=True)
+                          rng.choice(TIER_COLOURS), rng, tall=True,
+                          label=rng.choice(labels) if i == 0 else None)
         canvas.create_text(cx, y1 + 6, text="DOWNTOWN",
                            fill="#9AA7C7", font=("Segoe UI", 10, "bold"), tags="bg")
 
     elif cx < 550 and cy < 450:                     # Hillside homes
-        for i in range(3):
-            bx1 = x1 + 10 + i * (x2 - x1 - 20) / 3
-            draw_building(bx1, y1 + 20, bx1 + (x2 - x1 - 30) / 3, y2 - 12,
-                          "#A97C63" if i % 2 == 0 else "#8EA36B", rng)
+        count = 3 if x2 - x1 > 200 else 2
+        width = (x2 - x1 - 18) / count
+        for i in range(count):
+            bx1 = x1 + 9 + i * width
+            draw_house(bx1, y1 + 20, bx1 + width - 8, y2 - 12,
+                       rng.choice(HOUSE_COLOURS), rng)
         canvas.create_text(cx, y1 + 8, text="HILLSIDE",
                            fill="#9AA7C7", font=("Segoe UI", 10, "bold"), tags="bg")
 
     else:                                           # Shops and apartments
         count = 2 if x2 - x1 > 220 else 1
         width = (x2 - x1 - 18) / count
+        labels = (None, "PHARMACY", "MARKET", "CAFE", "CLINIC")
         for i in range(count):
             bx1 = x1 + 9 + i * width
             draw_building(bx1, y1 + 12, bx1 + width - 8, y2 - 10,
-                          rng.choice(TIER_COLOURS), rng)
+                          rng.choice(TIER_COLOURS), rng,
+                          label=rng.choice(labels) if i == 0 else None)
 
 
 def build_city():
-    global CITY_BOTTOM, WIDTH, HEIGHT
     canvas.delete("bg", "dyn", "message")
     BUILDINGS.clear()
 
+    # Asphalt base with subtle grain
     canvas.create_rectangle(0, CITY_TOP, WIDTH, CITY_BOTTOM,
-                            fill="#242A3E", outline="", tags="bg")
+                            fill="#2A2F3D", outline="", tags="bg")
+    noise = random.Random(42)
+    for _ in range(1500):
+        nx, ny = noise.uniform(0, WIDTH), noise.uniform(CITY_TOP, CITY_BOTTOM)
+        canvas.create_rectangle(nx, ny, nx + 2, ny + 2,
+                                fill="#32394B", outline="", tags="bg")
 
+    # Roads, curbs, centre lines
     for x in VROADS:
         canvas.create_rectangle(x - ROAD_W / 2, CITY_TOP,
                                 x + ROAD_W / 2, CITY_BOTTOM,
-                                fill="#2B3147", outline="", tags="bg")
-        for y in range(CITY_TOP + 15, CITY_BOTTOM, 70):
-            canvas.create_line(x, y, x, y + 34, fill="#F4D35E", width=2, tags="bg")
+                                fill="#303647", outline="", tags="bg")
+        for edge in (-1, 1):
+            canvas.create_line(x + edge * (ROAD_W / 2 - 2), CITY_TOP,
+                               x + edge * (ROAD_W / 2 - 2), CITY_BOTTOM,
+                               fill="#79839B", width=3, tags="bg")
+        for y in range(CITY_TOP + 12, CITY_BOTTOM, 62):
+            canvas.create_line(x, y, x, y + 28, fill="#E8C85A", width=2, tags="bg")
     for y in HROADS:
-        canvas.create_rectangle(0, y - ROAD_H / 2,
-                                WIDTH, y + ROAD_H / 2,
-                                fill="#2B3147", outline="", tags="bg")
-        for x in range(20, WIDTH, 70):
-            canvas.create_line(x, y, x + 34, y, fill="#F4D35E", width=2, tags="bg")
+        canvas.create_rectangle(0, y - ROAD_H / 2, WIDTH, y + ROAD_H / 2,
+                                fill="#303647", outline="", tags="bg")
+        for edge in (-1, 1):
+            canvas.create_line(0, y + edge * (ROAD_H / 2 - 2),
+                               WIDTH, y + edge * (ROAD_H / 2 - 2),
+                               fill="#79839B", width=3, tags="bg")
+        for x in range(16, WIDTH, 62):
+            canvas.create_line(x, y, x + 28, y, fill="#E8C85A", width=2, tags="bg")
+
+    # Crossings, signals and street lighting
+    for x in VROADS:
+        for y in HROADS:
+            draw_crosswalk(x, y)
+            draw_traffic_signal(x + ROAD_W / 2 + 10, y - ROAD_H / 2 - 4, vertical=True)
+            draw_traffic_signal(x - ROAD_W / 2 - 10, y + ROAD_H / 2 + 4, vertical=False)
+    for x in VROADS:
+        for y in range(CITY_TOP + 150, CITY_BOTTOM, 270):
+            draw_streetlight(x + ROAD_W / 2 - 5, y)
+    for y in HROADS:
+        for x in range(120, WIDTH, 330):
+            draw_streetlight(x, y + ROAD_H / 2 - 5)
 
     rng = random.Random(7)
     x_edges = [0]
@@ -259,48 +435,66 @@ def build_city():
         for j in range(0, len(y_edges) - 1, 2):
             draw_block(x_edges[i], y_edges[j], x_edges[i + 1], y_edges[j + 1], rng)
 
-    canvas.create_text(WIDTH - 120, CITY_TOP + 16, text="LOS ACCRA CITY",
+    canvas.create_rectangle(WIDTH - 210, CITY_TOP + 8, WIDTH - 12, CITY_TOP + 34,
+                            fill="#10162B", outline="#00E5FF", width=1, tags="bg")
+    canvas.create_text(WIDTH - 111, CITY_TOP + 21, text="LOS ACCRA  •  CITY MAP",
                        fill="#00E5FF", font=("Segoe UI", 11, "bold"), tags="bg")
 
 
 # ---------------- Moving artwork ----------------
 
 def draw_vehicle(x, y, horizontal, colour, ambulance=False, flash=False):
-    w, h = (54, 28) if horizontal else (28, 54)
+    w, h = (56, 30) if horizontal else (30, 56)
     x1, y1, x2, y2 = x - w / 2, y - h / 2, x + w / 2, y + h / 2
 
     canvas.create_rectangle(x1 + 3, y1 + 5, x2 + 3, y2 + 5,
                             fill="#0D1020", outline="", tags="dyn")
     canvas.create_rectangle(x1, y1, x2, y2, fill=colour,
-                            outline="#0D1020", width=2, tags="dyn")
+                            outline="#0B0F1B", width=2, tags="dyn")
+    canvas.create_rectangle(x1 + 4, y1 + 4, x2 - 4, y2 - 4,
+                            fill="", outline=shade(colour, 1.25), width=1, tags="dyn")
 
     if horizontal:
-        canvas.create_rectangle(x1 + 13, y1 + 4, x2 - 13, y1 + 11,
-                                fill="#16263D", outline="", tags="dyn")
-        canvas.create_rectangle(x1 + 13, y2 - 11, x2 - 13, y2 - 4,
-                                fill="#16263D", outline="", tags="dyn")
-        canvas.create_line(x1 + 6, y1 + 2, x1 + 6, y2 - 2,
-                           fill="#FFE08A", width=3, tags="dyn")
-        canvas.create_line(x2 - 6, y1 + 2, x2 - 6, y2 - 2,
-                           fill="#FFE08A", width=3, tags="dyn")
+        for wx in (x1 + 10, x2 - 20):
+            canvas.create_rectangle(wx, y1 - 2, wx + 10, y1 + 3,
+                                    fill="#151A26", outline="", tags="dyn")
+            canvas.create_rectangle(wx, y2 - 3, wx + 10, y2 + 2,
+                                    fill="#151A26", outline="", tags="dyn")
+        canvas.create_rectangle(x1 + 16, y1 + 4, x2 - 16, y1 + 12,
+                                fill="#16263D", outline="#0B0F1B", width=1, tags="dyn")
+        canvas.create_rectangle(x1 + 16, y2 - 12, x2 - 16, y2 - 4,
+                                fill="#16263D", outline="#0B0F1B", width=1, tags="dyn")
+        canvas.create_rectangle(x2 - 4, y1 + 7, x2 + 2, y1 + 13,
+                                fill="#FFF3B0", outline="", tags="dyn")
+        canvas.create_rectangle(x2 - 4, y2 - 13, x2 + 2, y2 - 7,
+                                fill="#FFF3B0", outline="", tags="dyn")
+        canvas.create_rectangle(x1 - 2, y1 + 7, x1 + 3, y1 + 13,
+                                fill="#FF2D55", outline="", tags="dyn")
+        canvas.create_rectangle(x1 - 2, y2 - 13, x1 + 3, y2 - 7,
+                                fill="#FF2D55", outline="", tags="dyn")
     else:
-        canvas.create_rectangle(x1 + 4, y1 + 13, x1 + 11, y2 - 13,
-                                fill="#16263D", outline="", tags="dyn")
-        canvas.create_rectangle(x2 - 11, y1 + 13, x2 - 4, y2 - 13,
-                                fill="#16263D", outline="", tags="dyn")
-        canvas.create_line(x1 + 2, y1 + 6, x2 - 2, y1 + 6,
-                           fill="#FFE08A", width=3, tags="dyn")
-        canvas.create_line(x1 + 2, y2 - 6, x2 - 2, y2 - 6,
-                           fill="#FFE08A", width=3, tags="dyn")
+        for wy in (y1 + 10, y2 - 20):
+            canvas.create_rectangle(x1 - 2, wy, x1 + 3, wy + 10,
+                                    fill="#151A26", outline="", tags="dyn")
+            canvas.create_rectangle(x2 - 3, wy, x2 + 2, wy + 10,
+                                    fill="#151A26", outline="", tags="dyn")
+        canvas.create_rectangle(x1 + 4, y1 + 16, x1 + 12, y2 - 16,
+                                fill="#16263D", outline="#0B0F1B", width=1, tags="dyn")
+        canvas.create_rectangle(x2 - 12, y1 + 16, x2 - 4, y2 - 16,
+                                fill="#16263D", outline="#0B0F1B", width=1, tags="dyn")
+        canvas.create_rectangle(x1 + 7, y2 - 4, x1 + 13, y2 + 2,
+                                fill="#FFF3B0", outline="", tags="dyn")
+        canvas.create_rectangle(x2 - 13, y2 - 4, x2 - 7, y2 + 2,
+                                fill="#FFF3B0", outline="", tags="dyn")
 
     if ambulance:
-        canvas.create_line(x - 9, y, x + 9, y, fill="#FF2D55", width=5, tags="dyn")
-        canvas.create_line(x, y - 9, x, y + 9, fill="#FF2D55", width=5, tags="dyn")
+        canvas.create_line(x - 10, y, x + 10, y, fill="#FF2D55", width=5, tags="dyn")
+        canvas.create_line(x, y - 10, x, y + 10, fill="#FF2D55", width=5, tags="dyn")
         left_light = "#FF2D55" if flash else "#3A2030"
         right_light = "#3D5AFE" if flash else "#202A4A"
-        canvas.create_oval(x - 8, y1 - 4, x - 1, y1 + 3,
+        canvas.create_oval(x - 9, y1 - 5, x - 1, y1 + 2,
                            fill=left_light, outline="", tags="dyn")
-        canvas.create_oval(x + 1, y1 - 4, x + 8, y1 + 3,
+        canvas.create_oval(x + 1, y1 - 5, x + 9, y1 + 2,
                            fill=right_light, outline="", tags="dyn")
 
 
@@ -308,12 +502,14 @@ def draw_patient():
     if not PATIENTS:
         return
     x, y = PATIENTS[0]
-    pulse = 22 + 4 * (TICK % 10) / 10
+    pulse = 23 + 4 * (TICK % 10) / 10
+    canvas.create_oval(x - pulse - 5, y + 12, x + pulse + 5, y + 18,
+                       fill="#1B1020", outline="", tags="dyn")
     canvas.create_oval(x - pulse, y - pulse, x + pulse, y + pulse,
                        fill="#FF2D55", outline="#FFFFFF", width=3, tags="dyn")
     canvas.create_line(x - 9, y, x + 9, y, fill="white", width=5, tags="dyn")
     canvas.create_line(x, y - 9, x, y + 9, fill="white", width=5, tags="dyn")
-    canvas.create_text(x, y - 38, text="PATIENT", fill="#FFE08A",
+    canvas.create_text(x, y - 39, text="PATIENT", fill="#FFE08A",
                        font=("Segoe UI", 11, "bold"), tags="dyn")
 
 
@@ -331,8 +527,7 @@ def draw_hospital_marker():
 def draw_all():
     canvas.delete("dyn")
     for car in TRAFFIC:
-        draw_vehicle(car["x"], car["y"], car["horizontal"],
-                     car["colour"], ambulance=False)
+        draw_vehicle(car["x"], car["y"], car["horizontal"], car["colour"])
     draw_patient()
     draw_hospital_marker()
     flashing = (TICK // 6) % 2 == 0
@@ -355,20 +550,16 @@ def update_hud():
 
 def spawn_traffic():
     TRAFFIC.clear()
-    count = 9 + LEVEL * 2
-    for _ in range(count):
+    for _ in range(9 + LEVEL * 2):
         horizontal = random.random() < 0.55
         if horizontal:
-            direction = random.choice((-1, 1))
-            x = random.randint(40, WIDTH - 40)
-            y = random.choice(HROADS)
+            x, y = random.randint(40, WIDTH - 40), random.choice(HROADS)
         else:
-            direction = random.choice((-1, 1))
-            x = random.choice(VROADS)
-            y = random.randint(CITY_TOP + 40, CITY_BOTTOM - 40)
+            x, y = random.choice(VROADS), random.randint(CITY_TOP + 40, CITY_BOTTOM - 40)
         TRAFFIC.append({
             "x": x, "y": y, "horizontal": horizontal,
-            "direction": direction, "speed": random.uniform(2.0, 3.6) + LEVEL * 0.25,
+            "direction": random.choice((-1, 1)),
+            "speed": random.uniform(2.0, 3.6) + LEVEL * 0.25,
             "colour": random.choice(TRAFFIC_COLOURS),
         })
 
@@ -410,6 +601,7 @@ def start_game(event=None):
     CARRYING, PAUSED, INVINCIBLE, TICK = False, False, 0, 0
     ELAPSED = 0.0
     RUNNING = True
+    HELD.clear()
     PATIENTS.clear()
     PATIENTS.append(random_road_point(PLAYER_X, PLAYER_Y))
     spawn_traffic()
@@ -471,7 +663,7 @@ def check_events():
             PATIENTS.append(random_road_point(PLAYER_X, PLAYER_Y))
 
     for car in TRAFFIC:
-        w, h = (54, 28) if car["horizontal"] else (28, 54)
+        w, h = (56, 30) if car["horizontal"] else (30, 56)
         if (abs(PLAYER_X - car["x"]) < (w + 26) / 2 and
                 abs(PLAYER_Y - car["y"]) < (h + 26) / 2):
             return lose_life()
@@ -482,13 +674,13 @@ def move_player():
     global PLAYER_X, PLAYER_Y, PLAYER_DIR
     speed = 6.5
     dx = dy = 0
-    if ("left" in HELD):
+    if "left" in HELD:
         dx -= speed
-    if ("right" in HELD):
+    if "right" in HELD:
         dx += speed
-    if ("up" in HELD):
+    if "up" in HELD:
         dy -= speed
-    if ("down" in HELD):
+    if "down" in HELD:
         dy += speed
     if dx and not blocked(PLAYER_X + dx, PLAYER_Y):
         PLAYER_X += dx
@@ -576,9 +768,8 @@ HEIGHT = screen_h
 CITY_BOTTOM = HEIGHT - 72
 HIGH_SCORE = load_high_score()
 
-title = tk.Label(root, text="CITY MEDIC", font=("Segoe UI", 30, "bold"),
-                 fg="#00E5FF", bg="#0B0F2B")
-title.pack(pady=(4, 0))
+tk.Label(root, text="CITY MEDIC", font=("Segoe UI", 30, "bold"),
+         fg="#00E5FF", bg="#0B0F2B").pack(pady=(4, 0))
 
 hud = tk.Label(root, text="", font=("Consolas", 18, "bold"),
                fg="#D6FFF5", bg="#0B0F2B")
