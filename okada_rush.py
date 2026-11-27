@@ -132,6 +132,7 @@ def shade(colour, factor):
     return f"#{r:02X}{g:02X}{b:02X}"
 
 
+# Challenge: realistic car artwork (body shape, glass, wheels, mirrors and lights)
 def draw_car(x, y, colour):
     """Draw a top-down car with a tapered body, glass, wheels and lights."""
     cw, ch = CELL_W, CELL_H
@@ -371,6 +372,7 @@ root = tk.Tk()
 root.title("Okada Rush")
 root.configure(bg="#0B0F2B")
 
+# Challenge: full-screen scaling (road and drawings resize to the display)
 screen_w = root.winfo_screenwidth()
 screen_h = root.winfo_screenheight()
 root.geometry(f"{screen_w}x{screen_h}+0+0")
