@@ -1,13 +1,22 @@
-"""
-City Medic - Doctor Drive (first-person driving view)
+H"" "
+City Medic - Doctor Drive
 A pseudo-3D ambulance driving game built with Python and Tkinter.
 Name: Fosu Estella   | Index No: 2526405123
 """
 
 import ctypes
 import math
+import os
 import random
+import struct
+import tempfile
 import tkinter as tk
+import wave
+
+try:
+    import winsound
+except Exception:                       # Non-Windows systems simply run silently
+    winsound = None
 
 try:
     ctypes.windll.shcore.SetProcessDpiAwareness(1)
@@ -48,6 +57,11 @@ LOOP_ID = None
 HELD = set()
 HIGH_SCORE_FILE = "medic_highscore.txt"
 
+SOUND_DIR = os.path.join(tempfile.gettempdir(), "city_medic_sounds")
+SOUND_FILES = {}
+SOUND_RESTORE_ID = None
+MUTED = False
+
 TRAFFIC = []
 SCENERY = []
 PATIENT = None
@@ -86,6 +100,171 @@ def load_high_score():
 def save_high_score(value):
     with open(HIGH_SCORE_FILE, "w") as file:
         file.write(str(value))
+
+
+# ---------------- Synthesised sound ----------------
+
+SAMPLE_RATE = 22050
+
+
+def _tone(freq, duration, volume=0.2, harmonic=0.0, attack=0.01, release=0.04):
+    samples = []
+    count = int(SAMPLE_RATE * duration)
+    for i in range(count):
+        t = i / SAMPLE_RATE
+        env = min(1.0, t / attack) if attack else 1.0
+        if release:
+            env *= min(1.0, (duration - t) / release)
+        value = volume * math.sin(2 * math.pi * freq * t)
+        if harmonic:
+            value += volume * harmonic * math.sin(2 * math.pi * freq * 2 * t)
+        samples.append(value * max(0.0, env))
+    return samples
+
+
+def _chirp(start, end, duration, volume=0.22):
+    samples = []
+    count = int(SAMPLE_RATE * duration)
+    for i in range(count):
+        t = i / SAMPLE_RATE
+        phase = 2 * math.pi * (start * t + (end - start) * t * t / (2 * duration))
+        env = min(1.0, t / 0.02, (duration - t) / 0.06)
+        samples.append(volume * math.sin(phase) * max(0.0, env))
+    return samples
+
+
+def _engine_loop():
+    samples = []
+    for i in range(SAMPLE_RATE):                 # 1 second, seamless
+        t = i / SAMPLE_RATE
+        samples.append(0.16 * math.sin(2 * math.pi * 55 * t) +
+                       0.09 * math.sin(2 * math.pi * 83 * t) +
+                       0.05 * math.sin(2 * math.pi * 110 * t))
+    return samples
+
+
+def _siren_loop():
+    samples = []
+    for i in range(SAMPLE_RATE * 2):             # two 1-second halves
+        t = i / SAMPLE_RATE
+        half = t % 1.0
+        freq, local = (700.0, half) if half < 0.5 else (900.0, half - 0.5)
+        value = 0.20 * math.sin(2 * math.pi * freq * local) + \
+                0.05 * math.sin(2 * math.pi * freq * 2 * local)
+        fade = min(1.0, t / 0.02, (2.0 - t) / 0.02)
+        samples.append(value * max(0.0, fade))
+    return samples
+
+
+def _deliver_chime():
+    samples = []
+    for freq in (523.25, 659.25, 783.99):
+        samples.extend(_tone(freq, 0.18, volume=0.18, harmonic=0.25, release=0.05))
+        samples.extend([0.0] * int(SAMPLE_RATE * 0.03))
+    samples.extend(_tone(1046.5, 0.22, volume=0.16, harmonic=0.2, release=0.08))
+    return samples
+
+
+def _crash_sound():
+    rng = random.Random(9)
+    samples = []
+    for i in range(int(SAMPLE_RATE * 0.42)):
+        t = i / SAMPLE_RATE
+        env = math.exp(-t * 11)
+        value = 0.26 * rng.uniform(-1, 1) + 0.18 * math.sin(2 * math.pi * 72 * t)
+        samples.append(value * env)
+    return samples
+
+
+def _start_sound():
+    return _tone(196.0, 0.18, volume=0.14, harmonic=0.3, release=0.05) + \
+           _chirp(110, 220, 0.35, volume=0.18)
+
+
+def _over_sound():
+    return _chirp(440, 180, 0.70, volume=0.20) + \
+           [0.0] * int(SAMPLE_RATE * 0.05) + \
+           _tone(220.0, 0.25, volume=0.15, release=0.08)
+
+
+def _write_wav(name, samples):
+    path = os.path.join(SOUND_DIR, name + ".wav")
+    with wave.open(path, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(SAMPLE_RATE)
+        frames = bytearray()
+        for sample in samples:
+            value = int(max(-1.0, min(1.0, sample)) * 28000)
+            frames.extend(struct.pack("<h", value))
+        wav.writeframes(frames)
+    return path
+
+
+def build_sounds():
+    """Create all audio locally so the game needs no downloads or licence."""
+    if SOUND_FILES or winsound is None:
+        return
+    try:
+        os.makedirs(SOUND_DIR, exist_ok=True)
+        SOUND_FILES.update({
+            "engine": _write_wav("engine", _engine_loop()),
+            "siren": _write_wav("siren", _siren_loop()),
+            "pickup": _write_wav("pickup", _chirp(660, 1180, 0.34)),
+            "deliver": _write_wav("deliver", _deliver_chime()),
+            "crash": _write_wav("crash", _crash_sound()),
+            "start": _write_wav("start", _start_sound()),
+            "over": _write_wav("over", _over_sound()),
+        })
+    except Exception:
+        SOUND_FILES.clear()
+
+
+def _play_sound(name, loop=False):
+    if winsound is None or MUTED or name not in SOUND_FILES:
+        return
+    flags = winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT
+    if loop:
+        flags |= winsound.SND_LOOP
+    try:
+        winsound.PlaySound(SOUND_FILES[name], flags)
+    except Exception:
+        pass
+
+
+def stop_all_sounds():
+    if winsound is None:
+        return
+    try:
+        winsound.PlaySound(None, winsound.SND_PURGE | winsound.SND_NODEFAULT)
+    except Exception:
+        pass
+
+
+def start_ambient():
+    _play_sound("engine", loop=True)
+
+
+def restore_ambient():
+    global SOUND_RESTORE_ID
+    SOUND_RESTORE_ID = None
+    if RUNNING and not PAUSED:
+        start_ambient()
+
+
+def play_effect(name, milliseconds):
+    """Play a one-shot sound, then bring the engine loop back."""
+    global SOUND_RESTORE_ID
+    if winsound is None or MUTED or name not in SOUND_FILES:
+        return
+    if SOUND_RESTORE_ID is not None:
+        try:
+            root.after_cancel(SOUND_RESTORE_ID)
+        except Exception:
+            pass
+    stop_all_sounds()
+    _play_sound(name)
+    SOUND_RESTORE_ID = root.after(milliseconds, restore_ambient)
 
 
 def road_center(z):
@@ -388,6 +567,10 @@ def draw_hud():
     canvas.create_text(WIDTH - 32, 70, text=objective,
                        fill="#B6FF3C", font=("Segoe UI", 14), anchor="ne", tags="dyn")
 
+    status = "MUTED  (M = sound)" if MUTED else "SOUND ON  (M = mute)"
+    canvas.create_text(WIDTH / 2, 30, text=status, fill="#9AA7C7",
+                       font=("Segoe UI", 12), tags="dyn")
+
     if abs(PLAYER_X) > HALF:
         canvas.create_text(WIDTH / 2, 150, text="OFF ROAD - STEER BACK!",
                            fill="#FF2D55", font=("Segoe UI", 24, "bold"), tags="dyn")
@@ -488,6 +671,9 @@ def update_world():
             SCORE += 5
             PATIENT = None
             new_hospital()
+            play_effect("pickup", 420)
+            root.after(480, lambda: play_effect("siren", 1800)
+                       if RUNNING and CARRYING else None)
         elif PATIENT["z"] < NEAR:
             PATIENT["z"] = 110
             PATIENT["x"] = random.choice(LANES)
@@ -503,6 +689,7 @@ def update_world():
             SPEED = min(SPEED, 1.2)
             make_traffic()
             new_patient()
+            play_effect("deliver", 750)
         elif HOSPITAL_MARK["z"] < NEAR:
             HOSPITAL_MARK["z"] = 130
 
@@ -516,13 +703,18 @@ def update_world():
 def start_game(event=None):
     global DIST, SPEED, STEER, PLAYER_X, SCORE, LIVES, DELIVERED, LEVEL
     global CARRYING, RUNNING, PAUSED, INVINCIBLE, TICK, LOOP_ID, HOSPITAL_MARK
+    global SOUND_RESTORE_ID
     if LOOP_ID is not None:
         root.after_cancel(LOOP_ID)
+    if SOUND_RESTORE_ID is not None:
+        root.after_cancel(SOUND_RESTORE_ID)
+    SOUND_RESTORE_ID = None
     DIST, SPEED, STEER, PLAYER_X = 0.0, 2.6, 0.0, 0.0
     SCORE, LIVES, DELIVERED, LEVEL = 0, 3, 0, 1
     CARRYING, PAUSED, INVINCIBLE, TICK = False, False, 0, 0
     RUNNING = True
     HELD.clear()
+    play_effect("start", 700)
     make_scenery()
     make_traffic()
     new_patient()
@@ -541,6 +733,7 @@ def lose_life():
     if LIVES <= 0:
         game_over()
         return False
+    play_effect("crash", 420)
     return True
 
 
@@ -549,6 +742,10 @@ def game_over():
     RUNNING = False
     if LOOP_ID is not None:
         root.after_cancel(LOOP_ID)
+    if SOUND_RESTORE_ID is not None:
+        root.after_cancel(SOUND_RESTORE_ID)
+    stop_all_sounds()
+    _play_sound("over")
     if SCORE > HIGH_SCORE:
         HIGH_SCORE = SCORE
         save_high_score(HIGH_SCORE)
@@ -601,18 +798,25 @@ def toggle_pause(event=None):
     if PAUSED:
         HELD.clear()
         root.after_cancel(LOOP_ID)
+        stop_all_sounds()
         show_message("PAUSED", "Press P to continue driving")
     else:
         canvas.delete("message")
+        start_ambient()
         LOOP_ID = root.after(30, game_loop)
 
 
-def sound_horn(event=None):
-    try:
-        import winsound
-        winsound.Beep(880, 90)
-    except Exception:
-        pass
+def sound_siren(event=None):
+    if RUNNING and not PAUSED:
+        play_effect("siren", 2000)
+
+
+def toggle_mute(event=None):
+    global MUTED
+    MUTED = not MUTED
+    stop_all_sounds()
+    if not MUTED and RUNNING and not PAUSED:
+        start_ambient()
 
 
 def quit_game(event=None):
@@ -638,10 +842,11 @@ canvas.pack()
 draw_background()
 make_scenery()
 make_traffic()
+build_sounds()
 show_message("CITY MEDIC - DOCTOR DRIVE",
              "Left/Right or A/D to steer   Up/W to accelerate   Down/S to brake\n"
-             "Pick up patients, deliver them to the hospital, dodge traffic. H = siren\n"
-             "Press Space to start")
+             "Pick up patients, deliver them to the hospital, dodge traffic.\n"
+             "H = siren   M = mute   P = pause   Press Space to start")
 
 for key in ("Left", "Right", "Up", "Down", "a", "d", "w", "s", "A", "D", "W", "S"):
     root.bind(f"<KeyPress-{key}>", key_down)
@@ -649,8 +854,10 @@ for key in ("Left", "Right", "Up", "Down", "a", "d", "w", "s", "A", "D", "W", "S
 root.bind("<space>", start_game)
 root.bind("p", toggle_pause)
 root.bind("P", toggle_pause)
-root.bind("h", sound_horn)
-root.bind("H", sound_horn)
+root.bind("h", sound_siren)
+root.bind("H", sound_siren)
+root.bind("m", toggle_mute)
+root.bind("M", toggle_mute)
 root.bind("<Escape>", quit_game)
 
 root.mainloop()

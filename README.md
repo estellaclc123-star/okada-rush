@@ -4,7 +4,7 @@ A full-screen arcade dodging game built with Python and Tkinter. Steer an okada 
 
 ## Also in this repo: City Medic - Doctor Drive
 
-`doctor_drive.py` is a full-screen first-person ambulance driving game. Drive from the driver's seat using steering, acceleration and braking, with a steering wheel, dashboard, hood, mirrors, road markings, roadside buildings, trees, streetlights and oncoming traffic. Pick up marked patients and deliver them to City Hospital. Run it with `python doctor_drive.py`. The earlier top-down city version is kept as `doctor_drive_topdown.py`.
+`doctor_drive.py` is a full-screen first-person ambulance driving game. Drive from the driver's seat using steering, acceleration and braking, with a steering wheel, dashboard, hood, mirrors, road markings, roadside buildings, trees, streetlights and oncoming traffic. Pick up marked patients and deliver them to City Hospital. Synthesised engine, siren, pickup, delivery and crash sounds are generated locally — no downloads or audio files needed. Run it with `python doctor_drive.py`. The earlier top-down city version is kept as `doctor_drive_topdown.py`.
 
 ## Features
 
@@ -13,6 +13,7 @@ A full-screen arcade dodging game built with Python and Tkinter. Steer an okada 
 - Detailed top-down cars with tapered bodies, glass, wheels, mirrors, headlights and tail lights
 - First-person driver view with a rotating steering wheel, dashboard, hood and mirrors
 - Pseudo-3D road with lane markings, kerbs, skyline, roadside scenery and oncoming traffic
+- Synthesised engine hum, ambulance siren, chimes, crash sound and mute control
 - Score, levels, lives, coins and a saved high score
 - Start, pause, restart and full-screen exit controls
 
@@ -36,6 +37,7 @@ A full-screen arcade dodging game built with Python and Tkinter. Steer an okada 
 | `↓` / `S` | Brake |
 | `Space` | Start or play again |
 | `H` | Sound the siren |
+| `M` | Mute / unmute |
 | `P` | Pause / resume |
 | `Esc` | Exit full screen |
 
@@ -43,13 +45,15 @@ A full-screen arcade dodging game built with Python and Tkinter. Steer an okada 
 
 ```bash
 python okada_rush.py
+python doctor_drive.py
 ```
 
 Requires Python 3 with Tkinter (included with standard Python installs on Windows).
 
-## Gameplay video
+## Gameplay videos
 
-[Watch the 60-second full-screen demo](OkadaRush_Demo_Final.mp4)
+- [Watch the 46-second City Medic driver-view demo](CityMedic_Driver_Demo.mp4)
+- [Watch the original 60-second Okada Rush demo](OkadaRush_Demo_Final.mp4)
 
 ## Author
 
