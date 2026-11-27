@@ -61,6 +61,13 @@ Requires Python 3 with Tkinter (included with standard Python installs on Window
 - [Editable submission DOCX](OkadaRush_Submission.docx)
 - [Driver-view screenshots](OkadaRush_Screenshots)
 
+## LinkedIn
+
+- [Post copy](CityMedic_LinkedIn_Post.txt)
+- [Post graphic 1200×627](CityMedic_LinkedIn_Post_1200x627.png)
+- [Post graphic 1080×1080](CityMedic_LinkedIn_Post_1080x1080.png)
+- [LinkedIn-ready video](CityMedic_LinkedIn.mp4)
+
 ## Author
 
 Fosu Estella — Index No: 2526405123

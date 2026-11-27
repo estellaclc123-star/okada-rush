@@ -1,0 +1,20 @@
+Excited to share my latest Python project: City Medic – Doctor Drive, a first-person ambulance driving game built with Tkinter. 🚑
+
+I redesigned my original Okada Rush lab into a driver’s-seat experience. You steer with A/D or the arrow keys, accelerate and brake, dodge oncoming traffic, pick up marked patients and deliver them to City Hospital.
+
+What I built:
+• Pseudo-3D road with lane markings, kerbs, skyline and roadside scenery
+• Rotating steering wheel, dashboard, hood and mirrors
+• Engine hum, ambulance siren, pickup/delivery chimes and crash sounds, all generated locally in Python
+• Levels, lives, high score and full-screen 1920×1080 gameplay
+
+The 46-second demo includes the original soundtrack and in-game sounds.
+
+Watch the demo: CityMedic_Driver_Demo.mp4
+Source code: https://github.com/estellaclc123-star/okada-rush
+
+Built by Fosu Estella — Index No: 2526405123.
+
+Feedback is welcome!
+
+#Python #GameDevelopment #Tkinter #StudentProject #Portfolio #GameDesign #AmbulanceGame
